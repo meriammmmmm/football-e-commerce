@@ -32,17 +32,14 @@ interface Backend {
 }
 
 /**
- * Tried in order. Some GPUs (e.g. many Macs) hit WebGPU shader limits with
- * this model, and the CPU (wasm) runtime may not run the half-size model, so
- * each failure falls through to the next, ending with the full model on CPU.
+ * Always the CPU (wasm) runtime with the full-precision model.
+ * WebGPU is not used: on many Macs and iPhones this model exceeds the GPU's
+ * shader limits ("Too many storage buffers"), and once WebGPU has been tried
+ * the page keeps hitting the same error. The wasm runtime does not support the
+ * half-size (fp16) model, so fp32 it is: ~225 MB, downloaded once and cached.
  */
 function backendsToTry(): Backend[] {
-  const backends: Backend[] = [];
-  if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
-    backends.push({ device: 'webgpu', dtype: 'fp16' });
-  }
-  backends.push({ device: 'wasm', dtype: 'fp16' }, { device: 'wasm', dtype: 'fp32' });
-  return backends;
+  return [{ device: 'wasm', dtype: 'fp32' }];
 }
 
 /** Index into backendsToTry() of the first backend that has not failed. */
@@ -88,7 +85,7 @@ async function cutOut(imageUrl: string, onProgress?: ProgressHandler): Promise<H
     try {
       onProgress?.('Loading cut-out model…');
       const segmenter = await loadSegmenter(backendIndex, onProgress);
-      onProgress?.('Cutting out the shirt…');
+      onProgress?.('Cutting out the shirt… (can take up to a minute)');
       const result = await segmenter(imageUrl);
       return toHtmlCanvas((Array.isArray(result) ? result[0] : result).toCanvas());
     } catch (error) {
