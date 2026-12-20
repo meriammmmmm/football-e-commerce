@@ -1,9 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, ImageOff, ImageUp, Loader2, Trees, Undo2 } from 'lucide-react';
+import { Camera, ImageOff, ImageUp, Loader2, Sparkles, Undo2 } from 'lucide-react';
 import { fileToDataUrl } from '@/lib/clientImage';
-import { putOnGrass } from '@/lib/grassBackground';
+import { putOnWhite } from '@/lib/studioBackground';
 
 interface ImagePickerProps {
   label: string;
@@ -30,10 +30,10 @@ export default function ImagePicker({
   const uploadRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [grassStatus, setGrassStatus] = useState<string | null>(null);
-  /** The photo as it was before the grass was added, so it can be undone. */
-  const [beforeGrass, setBeforeGrass] = useState<string | null>(null);
-  const [grassApplied, setGrassApplied] = useState(false);
+  const [studioStatus, setStudioStatus] = useState<string | null>(null);
+  /** The photo as it was before the studio look was applied, so it can be undone. */
+  const [beforeStudio, setBeforeStudio] = useState<string | null>(null);
+  const [studioApplied, setStudioApplied] = useState(false);
 
   const preview = dataUrl ?? currentUrl ?? null;
 
@@ -42,7 +42,7 @@ export default function ImagePicker({
     setBusy(true);
     setError(null);
     try {
-      setGrassApplied(false);
+      setStudioApplied(false);
       onChange(await fileToDataUrl(file));
     } catch (pickerError) {
       setError(pickerError instanceof Error ? pickerError.message : 'That photo could not be read.');
@@ -53,30 +53,30 @@ export default function ImagePicker({
     }
   };
 
-  const handleGrass = async () => {
+  const handleStudio = async () => {
     const source = dataUrl ?? currentUrl;
     if (!source) return;
     setError(null);
-    setGrassStatus('Starting…');
+    setStudioStatus('Starting…');
     try {
-      const result = await putOnGrass(source, setGrassStatus);
-      setBeforeGrass(dataUrl ?? null);
-      setGrassApplied(true);
+      const result = await putOnWhite(source, setStudioStatus);
+      setBeforeStudio(dataUrl ?? null);
+      setStudioApplied(true);
       onChange(result);
-    } catch (grassError) {
-      console.error('Grass background failed:', grassError);
-      setError(grassError instanceof Error ? grassError.message : 'Could not add the grass background.');
+    } catch (studioError) {
+      console.error('Studio look failed:', studioError);
+      setError(studioError instanceof Error ? studioError.message : 'Could not make the studio photo. Try again or use the photo as it is.');
     } finally {
-      setGrassStatus(null);
+      setStudioStatus(null);
     }
   };
 
-  const undoGrass = () => {
-    onChange(beforeGrass);
-    setGrassApplied(false);
+  const undoStudio = () => {
+    onChange(beforeStudio);
+    setStudioApplied(false);
   };
 
-  const working = busy || grassStatus !== null;
+  const working = busy || studioStatus !== null;
 
   return (
     <div>
@@ -122,29 +122,29 @@ export default function ImagePicker({
             </button>
           </div>
 
-          {preview && !grassApplied && (
+          {preview && !studioApplied && (
             <button
               type="button"
-              onClick={handleGrass}
+              onClick={handleStudio}
               disabled={working}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 text-xs font-bold text-emerald-200 transition active:scale-[0.98] disabled:opacity-60"
             >
-              {grassStatus ? <Loader2 size={14} className="animate-spin" /> : <Trees size={14} />}
-              {grassStatus ? 'Working…' : 'Grass background'}
+              {studioStatus ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+              {studioStatus ? 'Working…' : 'Studio look (white)'}
             </button>
           )}
 
-          {grassStatus && <p className="text-[11px] font-semibold text-emerald-200/80">{grassStatus}</p>}
+          {studioStatus && <p className="text-[11px] font-semibold text-emerald-200/80">{studioStatus}</p>}
 
-          {grassApplied && (
+          {studioApplied && (
             <button
               type="button"
-              onClick={undoGrass}
+              onClick={undoStudio}
               disabled={working}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-xs font-bold text-white/80 transition active:scale-[0.98]"
             >
               <Undo2 size={14} />
-              Undo grass
+              Undo studio look
             </button>
           )}
 
@@ -152,7 +152,7 @@ export default function ImagePicker({
             <button
               type="button"
               onClick={() => {
-                setGrassApplied(false);
+                setStudioApplied(false);
                 onChange(null);
               }}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-xs font-bold text-white/80 transition active:scale-[0.98]"
