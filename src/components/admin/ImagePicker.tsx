@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, ImageOff, Loader2, Trees, Undo2 } from 'lucide-react';
+import { Camera, ImageOff, ImageUp, Loader2, Trees, Undo2 } from 'lucide-react';
 import { fileToDataUrl } from '@/lib/clientImage';
 import { putOnGrass } from '@/lib/grassBackground';
 
@@ -24,7 +24,10 @@ export default function ImagePicker({
   onChange,
   required = false,
 }: ImagePickerProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  /** Opens the camera directly on phones. */
+  const cameraRef = useRef<HTMLInputElement>(null);
+  /** Opens the photo library / files, so saved pictures can be uploaded. */
+  const uploadRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [grassStatus, setGrassStatus] = useState<string | null>(null);
@@ -45,7 +48,8 @@ export default function ImagePicker({
       setError(pickerError instanceof Error ? pickerError.message : 'That photo could not be read.');
     } finally {
       setBusy(false);
-      if (inputRef.current) inputRef.current.value = '';
+      if (cameraRef.current) cameraRef.current.value = '';
+      if (uploadRef.current) uploadRef.current.value = '';
     }
   };
 
@@ -97,15 +101,26 @@ export default function ImagePicker({
         </div>
 
         <div className="flex flex-1 flex-col gap-2">
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={working}
-            className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-black text-[#081120] transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
-            {busy ? 'Preparing…' : dataUrl ? 'Change photo' : 'Take or choose photo'}
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => uploadRef.current?.click()}
+              disabled={working}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-3 text-sm font-black text-[#081120] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <ImageUp size={16} />}
+              {busy ? 'Preparing…' : 'Upload photo'}
+            </button>
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              disabled={working}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-emerald-400/60 px-3 text-sm font-black text-emerald-200 transition active:scale-[0.98] disabled:opacity-60"
+            >
+              <Camera size={16} />
+              Take photo
+            </button>
+          </div>
 
           {preview && !grassApplied && (
             <button
@@ -150,7 +165,14 @@ export default function ImagePicker({
       </div>
 
       <input
-        ref={inputRef}
+        ref={uploadRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => handleFile(event.target.files?.[0])}
+      />
+      <input
+        ref={cameraRef}
         type="file"
         accept="image/*"
         capture="environment"
