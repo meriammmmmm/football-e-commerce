@@ -1,8 +1,9 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Camera, ImageOff, Loader2 } from 'lucide-react';
+import { Camera, ImageOff, Loader2, Trees, Undo2 } from 'lucide-react';
 import { fileToDataUrl } from '@/lib/clientImage';
+import { putOnGrass } from '@/lib/grassBackground';
 
 interface ImagePickerProps {
   label: string;
@@ -26,6 +27,10 @@ export default function ImagePicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [grassStatus, setGrassStatus] = useState<string | null>(null);
+  /** The photo as it was before the grass was added, so it can be undone. */
+  const [beforeGrass, setBeforeGrass] = useState<string | null>(null);
+  const [grassApplied, setGrassApplied] = useState(false);
 
   const preview = dataUrl ?? currentUrl ?? null;
 
@@ -34,6 +39,7 @@ export default function ImagePicker({
     setBusy(true);
     setError(null);
     try {
+      setGrassApplied(false);
       onChange(await fileToDataUrl(file));
     } catch (pickerError) {
       setError(pickerError instanceof Error ? pickerError.message : 'That photo could not be read.');
@@ -42,6 +48,31 @@ export default function ImagePicker({
       if (inputRef.current) inputRef.current.value = '';
     }
   };
+
+  const handleGrass = async () => {
+    const source = dataUrl ?? currentUrl;
+    if (!source) return;
+    setError(null);
+    setGrassStatus('Starting…');
+    try {
+      const result = await putOnGrass(source, setGrassStatus);
+      setBeforeGrass(dataUrl ?? null);
+      setGrassApplied(true);
+      onChange(result);
+    } catch (grassError) {
+      console.error('Grass background failed:', grassError);
+      setError(grassError instanceof Error ? grassError.message : 'Could not add the grass background.');
+    } finally {
+      setGrassStatus(null);
+    }
+  };
+
+  const undoGrass = () => {
+    onChange(beforeGrass);
+    setGrassApplied(false);
+  };
+
+  const working = busy || grassStatus !== null;
 
   return (
     <div>
@@ -69,17 +100,46 @@ export default function ImagePicker({
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
-            disabled={busy}
+            disabled={working}
             className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-black text-[#081120] transition active:scale-[0.98] disabled:opacity-60"
           >
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
             {busy ? 'Preparing…' : dataUrl ? 'Change photo' : 'Take or choose photo'}
           </button>
 
+          {preview && !grassApplied && (
+            <button
+              type="button"
+              onClick={handleGrass}
+              disabled={working}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-400/10 px-4 text-xs font-bold text-emerald-200 transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {grassStatus ? <Loader2 size={14} className="animate-spin" /> : <Trees size={14} />}
+              {grassStatus ? 'Working…' : 'Grass background'}
+            </button>
+          )}
+
+          {grassStatus && <p className="text-[11px] font-semibold text-emerald-200/80">{grassStatus}</p>}
+
+          {grassApplied && (
+            <button
+              type="button"
+              onClick={undoGrass}
+              disabled={working}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-xs font-bold text-white/80 transition active:scale-[0.98]"
+            >
+              <Undo2 size={14} />
+              Undo grass
+            </button>
+          )}
+
           {dataUrl && (
             <button
               type="button"
-              onClick={() => onChange(null)}
+              onClick={() => {
+                setGrassApplied(false);
+                onChange(null);
+              }}
               className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-white/15 px-4 text-xs font-bold text-white/80 transition active:scale-[0.98]"
             >
               <ImageOff size={14} />
